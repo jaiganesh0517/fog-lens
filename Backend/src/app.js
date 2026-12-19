@@ -2,7 +2,7 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-
+const authRoutes = require("./routes/auth.routes");
 const app = express();
 
 // Security middleware
@@ -23,9 +23,11 @@ app.use(express.json());
 app.get("/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "FogGuard Backend is running successfully",
+    message: "FogLens Backend is running successfully",
     status: "OK",
   });
 });
+
+app.use("/api/auth", authRoutes);
 
 module.exports = app;
