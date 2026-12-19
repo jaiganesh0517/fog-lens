@@ -2,38 +2,46 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { randomUUID } = require("crypto");
 
+const { GetCommand, PutCommand } = require("@aws-sdk/lib-dynamodb");
+
 const dynamoDB = require("../config/dynamodb");
 const { getRedis } = require("../config/redis");
-
-const { PutCommand, GetCommand } = require("@aws-sdk/lib-dynamodb");
-
 const { createUser } = require("../models/user.model");
 
-const USERS_TABLE = "FogGuard_Users";
+const USERS_TABLE = process.env.USERS_TABLE || "FogLens_Users";
 
-// ================= REGISTER =================
-const registerUser = async (req, res) => {
+// ========================================
+// REGISTER USER
+// ========================================
+
+const registerUser = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
 
     const normalizedEmail = email.trim().toLowerCase();
 
+    // Check if user already exists
     const existingUser = await dynamoDB.send(
       new GetCommand({
         TableName: USERS_TABLE,
-        Key: { email: normalizedEmail },
+        Key: {
+          email: normalizedEmail,
+        },
+        ConsistentRead: true,
       }),
     );
 
     if (existingUser.Item) {
       return res.status(409).json({
         success: false,
-        message: "Email already registered",
+        message: "User already exists",
       });
     }
 
+    // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
+    // Create user object
     const user = createUser({
       userId: randomUUID(),
       name: name.trim(),
@@ -42,6 +50,7 @@ const registerUser = async (req, res) => {
       role: "user",
     });
 
+    // Save user in DynamoDB
     await dynamoDB.send(
       new PutCommand({
         TableName: USERS_TABLE,
@@ -52,41 +61,44 @@ const registerUser = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: "Registration successful",
+      message: "FogLens registration successful",
       user: {
         userId: user.userId,
         name: user.name,
         email: user.email,
+        role: user.role,
+        createdAt: user.createdAt,
       },
     });
   } catch (error) {
     if (error.name === "ConditionalCheckFailedException") {
       return res.status(409).json({
         success: false,
-        message: "Email already registered",
+        message: "User already exists",
       });
     }
 
-    console.error("Registration error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Registration failed",
-    });
+    next(error);
   }
 };
 
-// ================= LOGIN =================
-const loginUser = async (req, res) => {
+// ========================================
+// LOGIN USER
+// ========================================
+
+const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
     const normalizedEmail = email.trim().toLowerCase();
 
+    // Find user in DynamoDB
     const result = await dynamoDB.send(
       new GetCommand({
         TableName: USERS_TABLE,
-        Key: { email: normalizedEmail },
+        Key: {
+          email: normalizedEmail,
+        },
         ConsistentRead: true,
       }),
     );
@@ -100,6 +112,7 @@ const loginUser = async (req, res) => {
       });
     }
 
+    // Verify password
     const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
@@ -109,6 +122,7 @@ const loginUser = async (req, res) => {
       });
     }
 
+    // Generate JWT token
     const token = jwt.sign(
       {
         userId: user.userId,
@@ -125,7 +139,7 @@ const loginUser = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Login successful",
+      message: "FogLens login successful",
       token,
       user: {
         userId: user.userId,
@@ -135,46 +149,54 @@ const loginUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Login error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Login failed",
-    });
+    next(error);
   }
 };
 
-// ================= LOGOUT =================
-const logoutUser = async (req, res) => {
+// ========================================
+// LOGOUT USER
+// ========================================
+
+const logoutUser = async (req, res, next) => {
   try {
     const { jti, exp } = req.user;
 
+    // Calculate remaining token lifetime
     const currentTime = Math.floor(Date.now() / 1000);
-
     const remainingTime = exp - currentTime;
 
-    if (remainingTime > 0) {
+    if (remainingTime <= 0) {
+      return res.status(401).json({
+        success: false,
+        message: "Token already expired",
+      });
+    }
+
+    // Blacklist token in Redis
+    try {
       const redis = await getRedis();
 
       await redis.set(
-        `fogguard:blacklist:${jti}`,
+        `foglens:blacklist:${jti}`,
         "revoked",
         "EX",
         remainingTime,
       );
+    } catch (error) {
+      console.error("FogLens Redis error:", error.message);
+
+      return res.status(503).json({
+        success: false,
+        message: "Logout service temporarily unavailable",
+      });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Logout successful",
+      message: "FogLens logout successful",
     });
   } catch (error) {
-    console.error("Logout error:", error.message);
-
-    return res.status(503).json({
-      success: false,
-      message: "Logout temporarily unavailable",
-    });
+    next(error);
   }
 };
 
