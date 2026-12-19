@@ -2,6 +2,8 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
+const errorMiddleware = require("./middlewares/error.middleware");
+const notFoundMiddleware = require("./middlewares/notFound.middleware");
 const authRoutes = require("./routes/auth.routes");
 const app = express();
 
@@ -29,5 +31,9 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+
+// Error handling middleware
+app.use(notFoundMiddleware);
+app.use(errorMiddleware);
 
 module.exports = app;

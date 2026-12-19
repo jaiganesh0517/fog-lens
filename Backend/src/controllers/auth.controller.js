@@ -1,32 +1,20 @@
-
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { randomUUID } = require("crypto");
 
 const dynamoDB = require("../config/dynamodb");
+const { getRedis } = require("../config/redis");
+
 const { PutCommand, GetCommand } = require("@aws-sdk/lib-dynamodb");
+
 const { createUser } = require("../models/user.model");
 
 const USERS_TABLE = "FogGuard_Users";
 
-// REGISTER USER
+// ================= REGISTER =================
 const registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
-
-    if (!name || !email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: "All fields are required",
-      });
-    }
-
-    if (password.length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Password must be at least 8 characters",
-      });
-    }
 
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -34,7 +22,7 @@ const registerUser = async (req, res) => {
       new GetCommand({
         TableName: USERS_TABLE,
         Key: { email: normalizedEmail },
-      })
+      }),
     );
 
     if (existingUser.Item) {
@@ -51,17 +39,15 @@ const registerUser = async (req, res) => {
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
+      role: "user",
     });
 
     await dynamoDB.send(
       new PutCommand({
         TableName: USERS_TABLE,
-        Item: {
-          email: user.email,
-          ...user,
-        },
+        Item: user,
         ConditionExpression: "attribute_not_exists(email)",
-      })
+      }),
     );
 
     return res.status(201).json({
@@ -90,17 +76,10 @@ const registerUser = async (req, res) => {
   }
 };
 
-// LOGIN USER
+// ================= LOGIN =================
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: "Email and password are required",
-      });
-    }
 
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -108,7 +87,8 @@ const loginUser = async (req, res) => {
       new GetCommand({
         TableName: USERS_TABLE,
         Key: { email: normalizedEmail },
-      })
+        ConsistentRead: true,
+      }),
     );
 
     const user = result.Item;
@@ -120,10 +100,7 @@ const loginUser = async (req, res) => {
       });
     }
 
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user.password
-    );
+    const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -139,7 +116,11 @@ const loginUser = async (req, res) => {
         role: user.role,
       },
       process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
+      {
+        algorithm: "HS256",
+        expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+        jwtid: randomUUID(),
+      },
     );
 
     return res.status(200).json({
@@ -163,7 +144,42 @@ const loginUser = async (req, res) => {
   }
 };
 
+// ================= LOGOUT =================
+const logoutUser = async (req, res) => {
+  try {
+    const { jti, exp } = req.user;
+
+    const currentTime = Math.floor(Date.now() / 1000);
+
+    const remainingTime = exp - currentTime;
+
+    if (remainingTime > 0) {
+      const redis = await getRedis();
+
+      await redis.set(
+        `fogguard:blacklist:${jti}`,
+        "revoked",
+        "EX",
+        remainingTime,
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful",
+    });
+  } catch (error) {
+    console.error("Logout error:", error.message);
+
+    return res.status(503).json({
+      success: false,
+      message: "Logout temporarily unavailable",
+    });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
+  logoutUser,
 };
