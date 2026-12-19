@@ -1,4 +1,5 @@
 const { getWeather } = require("./weather.service");
+const { generateNotification } = require("./notification.service");
 
 const calculateFogRisk = (weather) => {
   const { visibility, observedAt } = weather;
@@ -50,17 +51,32 @@ const calculateFogRisk = (weather) => {
   };
 };
 
+
 const analyzeFog = async (latitude, longitude) => {
   const weather = await getWeather(latitude, longitude);
 
   const risk = calculateFogRisk(weather);
 
-  return {
+  const assessment = {
     ...weather,
     ...risk,
+    latitude,
+    longitude,
+    incompleteData: risk.riskLevel === "UNKNOWN",
     assessedAt: new Date().toISOString(),
   };
+
+  const notification = generateNotification({
+    ...assessment,
+    sampledLocations: [assessment],
+  });
+
+  return {
+    ...assessment,
+    notification,
+  };
 };
+
 
 module.exports = {
   calculateFogRisk,
