@@ -1,10 +1,11 @@
-
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const errorMiddleware = require("./middlewares/error.middleware");
 const notFoundMiddleware = require("./middlewares/notFound.middleware");
 const authRoutes = require("./routes/auth.routes");
+const weatherRoutes = require("./routes/weather.routes");
+
 const app = express();
 
 // Security middleware
@@ -30,10 +31,14 @@ app.get("/health", (req, res) => {
   });
 });
 
+// Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/weather", weatherRoutes);
+
+// Not found middleware
+app.use(notFoundMiddleware);
 
 // Error handling middleware
-app.use(notFoundMiddleware);
 app.use(errorMiddleware);
 
 module.exports = app;
