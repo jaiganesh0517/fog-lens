@@ -1,0 +1,68 @@
+const { getWeather } = require("./weather.service");
+
+const calculateFogRisk = (weather) => {
+  const { visibility, observedAt } = weather;
+
+  const weatherTime = Date.parse(observedAt);
+  const age = Date.now() - weatherTime;
+
+  // Missing or stale weather data
+  if (
+    !Number.isFinite(visibility) ||
+    visibility < 0 ||
+    !Number.isFinite(weatherTime) ||
+    age > 60 * 60 * 1000 ||
+    age < -15 * 60 * 1000
+  ) {
+    return {
+      riskLevel: "UNKNOWN",
+      color: "gray",
+      advisory: "Reliable visibility data unavailable. Drive cautiously.",
+    };
+  }
+
+  // High fog risk
+  if (visibility < 200) {
+    return {
+      riskLevel: "HIGH",
+      color: "red",
+      advisory:
+        "Reduce speed cautiously, increase following distance and consider a safe stopping location.",
+    };
+  }
+
+  // Medium fog risk
+  if (visibility <= 1000) {
+    return {
+      riskLevel: "MEDIUM",
+      color: "yellow",
+      advisory:
+        "Reduced visibility expected. Maintain additional following distance.",
+    };
+  }
+
+  // Low fog risk
+  return {
+    riskLevel: "LOW",
+    color: "green",
+    advisory:
+      "Lower estimated fog risk. Follow traffic rules and actual road conditions.",
+  };
+};
+
+const analyzeFog = async (latitude, longitude) => {
+  const weather = await getWeather(latitude, longitude);
+
+  const risk = calculateFogRisk(weather);
+
+  return {
+    ...weather,
+    ...risk,
+    assessedAt: new Date().toISOString(),
+  };
+};
+
+module.exports = {
+  calculateFogRisk,
+  analyzeFog,
+};

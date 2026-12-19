@@ -82,8 +82,48 @@ const validateFogRequest = (req, res, next) => {
   next();
 };
 
+
+const validateRouteRequest = (req, res, next) => {
+  const { source, destination } = req.body || {};
+
+  const isValidLocation = (location) => {
+    return (
+      location &&
+      Number.isFinite(location.latitude) &&
+      Number.isFinite(location.longitude) &&
+      location.latitude >= -90 &&
+      location.latitude <= 90 &&
+      location.longitude >= -180 &&
+      location.longitude <= 180
+    );
+  };
+
+  if (
+    !isValidLocation(source) ||
+    !isValidLocation(destination)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Valid source and destination are required",
+    });
+  }
+
+  if (
+    source.latitude === destination.latitude &&
+    source.longitude === destination.longitude
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Source and destination must be different",
+    });
+  }
+
+  next();
+};
+
 module.exports = {
   validateRegister,
   validateLogin,
   validateFogRequest,
+  validateRouteRequest,
 };

@@ -5,7 +5,9 @@ const errorMiddleware = require("./middlewares/error.middleware");
 const notFoundMiddleware = require("./middlewares/notFound.middleware");
 const authRoutes = require("./routes/auth.routes");
 const weatherRoutes = require("./routes/weather.routes");
-
+const fogRoutes = require("./routes/fog.routes");
+const routeRoutes = require("./routes/route.routes");
+const shelterRoutes = require("./routes/shelter.routes");
 const app = express();
 
 // Security middleware
@@ -34,6 +36,9 @@ app.get("/health", (req, res) => {
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/weather", weatherRoutes);
+app.use("/api/fog", fogRoutes);
+app.use("/api/route", routeRoutes);
+app.use("/api/shelter", shelterRoutes);
 
 // Not found middleware
 app.use(notFoundMiddleware);

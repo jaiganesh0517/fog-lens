@@ -1,12 +1,24 @@
-const createShelter = (data) => {
+
+const { randomUUID } = require("crypto");
+
+const createShelter = ({
+  name,
+  latitude,
+  longitude,
+  type,
+  address = null,
+  verified = false,
+  available = null,
+}) => {
   return {
-    shelterId: data.shelterId,
-    name: data.name,
-    latitude: data.latitude,
-    longitude: data.longitude,
-    type: data.type,
-    verified: data.verified ?? false,
-    available: data.available ?? true,
+    shelterId: randomUUID(),
+    name,
+    latitude,
+    longitude,
+    type,
+    address,
+    verified,
+    available,
     createdAt: new Date().toISOString(),
   };
 };
