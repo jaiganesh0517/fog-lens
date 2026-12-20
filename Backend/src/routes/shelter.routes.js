@@ -1,3 +1,4 @@
+const { rateLimit } = require("../middlewares/rateLimit");
 
 const express = require("express");
 
@@ -11,7 +12,7 @@ const router = express.Router();
 
 router.get(
   "/nearby",
-  authMiddleware,
+  authMiddleware, rateLimit("shelter"),
   getNearbyShelters
 );
 

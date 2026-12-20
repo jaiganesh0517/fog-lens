@@ -17,12 +17,13 @@ app.use(helmet());
 app.use(
   cors({
     origin: "http://localhost:5173",
+    exposedHeaders: ["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining"],
     methods: ["GET", "POST"],
   })
 );
 
 // Body parser
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 // Basic health check
 app.get("/health", (req, res) => {

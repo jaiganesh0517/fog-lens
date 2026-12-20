@@ -1,3 +1,4 @@
+const publicShelter = require("../utils/publicShelter");
 
 const {
   findNearbyShelters,
@@ -42,7 +43,7 @@ const getNearbyShelters = async (req, res, next) => {
       success: true,
       message: "Nearby stopping locations fetched",
       count: shelters.length,
-      data: shelters,
+      data: shelters.map(publicShelter),
       disclaimer:
         "Availability and road access are not confirmed.",
     });

@@ -1,3 +1,4 @@
+const { rateLimit } = require("../middlewares/rateLimit");
 const express = require("express");
 
 const {
@@ -16,9 +17,9 @@ const authMiddleware = require("../middlewares/auth.middleware");
 const router = express.Router();
 
 // Public Routes
-router.post("/register", validateRegister, registerUser);
+router.post("/register", rateLimit("register"), validateRegister, registerUser);
 
-router.post("/login", validateLogin, loginUser);
+router.post("/login", rateLimit("login"), validateLogin, loginUser);
 
 // Protected Routes
 router.post("/logout", authMiddleware, logoutUser);

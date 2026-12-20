@@ -1,3 +1,4 @@
+const { rateLimit } = require("../middlewares/rateLimit");
 
 const express = require("express");
 
@@ -15,7 +16,7 @@ const router = express.Router();
 
 router.post(
   "/analyze",
-  authMiddleware,
+  authMiddleware, rateLimit("fog"),
   validateFogRequest,
   assessRouteRisk
 );
