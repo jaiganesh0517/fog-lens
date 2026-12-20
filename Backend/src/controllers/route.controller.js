@@ -1,3 +1,4 @@
+const { summarizeRisk } = require("../utils/summarizeRisk");
 
 const { randomUUID } = require("crypto");
 
@@ -45,21 +46,8 @@ const analyzeRoute = async (req, res, next) => {
     );
 
     // 4. Calculate overall route risk
-    const riskLevels = sampledLocations.map(
-      (point) => point.riskLevel
-    );
+    const { riskLevel, ...summary } = summarizeRisk(sampledLocations);
 
-    let riskLevel = "LOW";
-
-    if (riskLevels.includes("HIGH")) {
-      riskLevel = "HIGH";
-    } else if (riskLevels.includes("UNKNOWN")) {
-      riskLevel = "UNKNOWN";
-    } else if (riskLevels.includes("MEDIUM")) {
-      riskLevel = "MEDIUM";
-    }
-
-    // 5. Generate warnings
     const warnings = sampledLocations
       .filter((point) => point.riskLevel !== "LOW")
       .map((point) => ({
@@ -92,22 +80,7 @@ const analyzeRoute = async (req, res, next) => {
         geometry: route.geometry,
         riskLevel,
 
-        summary: {
-          totalPoints: sampledLocations.length,
-          highRiskPoints: riskLevels.filter(
-            (risk) => risk === "HIGH"
-          ).length,
-          mediumRiskPoints: riskLevels.filter(
-            (risk) => risk === "MEDIUM"
-          ).length,
-          lowRiskPoints: riskLevels.filter(
-            (risk) => risk === "LOW"
-          ).length,
-          unknownRiskPoints: riskLevels.filter(
-            (risk) => risk === "UNKNOWN"
-          ).length,
-        },
-
+        summary,
         sampledLocations,
         warnings,
         assessedAt: new Date().toISOString(),

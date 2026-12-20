@@ -22,11 +22,20 @@ const calculateFogRisk = (weather) => {
     };
   }
 
+  // Prototype visibility bands in metres.
+  if (visibility < 50) {
+    return {
+      riskLevel: "SEVERE",
+      color: "red",
+      advisory: "Very poor estimated visibility. Check local conditions.",
+    };
+  }
+
   // High fog risk
   if (visibility < 200) {
     return {
       riskLevel: "HIGH",
-      color: "red",
+      color: "orange",
       advisory:
         "Reduce speed cautiously, increase following distance and consider a safe stopping location.",
     };

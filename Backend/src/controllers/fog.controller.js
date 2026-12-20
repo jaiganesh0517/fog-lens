@@ -1,3 +1,4 @@
+const { summarizeRisk } = require("../utils/summarizeRisk");
 
 const { analyzeFog } = require("../services/fog.service");
 
@@ -23,19 +24,7 @@ const assessRouteRisk = async (req, res, next) => {
       })
     );
 
-    const riskLevels = sampledLocations.map(
-      (location) => location.riskLevel
-    );
-
-    let overallRisk = "LOW";
-
-    if (riskLevels.includes("HIGH")) {
-      overallRisk = "HIGH";
-    } else if (riskLevels.includes("UNKNOWN")) {
-      overallRisk = "UNKNOWN";
-    } else if (riskLevels.includes("MEDIUM")) {
-      overallRisk = "MEDIUM";
-    }
+    const { riskLevel, ...summary } = summarizeRisk(sampledLocations);
 
     const warnings = sampledLocations
       .filter((location) => location.riskLevel !== "LOW")
@@ -50,20 +39,8 @@ const assessRouteRisk = async (req, res, next) => {
       success: true,
       message: "Route risk analysis completed",
       data: {
-        riskLevel: overallRisk,
-        totalPoints: sampledLocations.length,
-        highRiskPoints: riskLevels.filter(
-          (risk) => risk === "HIGH"
-        ).length,
-        mediumRiskPoints: riskLevels.filter(
-          (risk) => risk === "MEDIUM"
-        ).length,
-        lowRiskPoints: riskLevels.filter(
-          (risk) => risk === "LOW"
-        ).length,
-        unknownRiskPoints: riskLevels.filter(
-          (risk) => risk === "UNKNOWN"
-        ).length,
+        riskLevel,
+        ...summary,
         sampledLocations,
         warnings,
         assessedAt: new Date().toISOString(),
