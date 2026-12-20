@@ -1,4 +1,3 @@
-
 const toRadians = (degree) => degree * (Math.PI / 180);
 
 const getDistance = (point1, point2) => {
