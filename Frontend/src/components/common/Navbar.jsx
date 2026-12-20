@@ -101,26 +101,25 @@ export default function Navbar({
             <>
 
               {/* Authenticated navigation */}
-              {isDashboard ? (
-                <NavLink
-                  to="/dashboard"
-                  end
-                  onClick={closeMenu}
-                  className="ui-nav-link"
-                >
-                  <Map size={17} />
-                  Route planner
-                </NavLink>
-              ) : (
-                <Link
-                  to="/dashboard"
-                  onClick={closeMenu}
-                  className="ui-button ui-button-primary"
-                >
-                  Open planner
-                  <ArrowRight size={17} />
-                </Link>
-              )}
+              {!isDashboard && (
+  <>
+    <Link
+      to="/#features"
+      onClick={closeMenu}
+      className="ui-nav-link"
+    >
+      Features
+    </Link>
+
+    <Link
+      to="/#how-it-works"
+      onClick={closeMenu}
+      className="ui-nav-link"
+    >
+      How it works
+    </Link>
+  </>
+)}
 
               {/* User identity */}
               <div className="flex items-center gap-3 border-t border-line pt-3 md:ml-2 md:border-l md:border-t-0 md:pl-4 md:pt-0">
