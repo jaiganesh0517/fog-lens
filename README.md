@@ -18,6 +18,11 @@ Built for **AWS Winter Hacks 2026**.
 
 **Website:** https://foglens-frontend.amplify.app/
 
+## Demo Video
+
+[Watch the FogLens Demo on YouTube](https://youtu.be/-Xq2VmcjbJk)
+
+
 ## Technology Stack
 
 ![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
