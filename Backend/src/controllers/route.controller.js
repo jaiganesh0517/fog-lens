@@ -10,9 +10,13 @@ const analyzeRoute = async (req, res, next) => {
   try {
     const { source, destination } = req.body;
 
+    const departure = Date.now();
     // 1. Fetch driving route from OSRM
     const route = await getRoute(source, destination);
 
+    if (!Number.isFinite(route.duration) || route.duration < 0) {
+      throw new Error("Invalid route duration");
+    }
     const plan = planSampling(route.distance);
     const points = sampleRoute(route.geometry.coordinates, plan.count);
     if (route.distance > 0 && points.length < 2) {
@@ -26,13 +30,19 @@ const analyzeRoute = async (req, res, next) => {
       while (nextIndex < points.length) {
         const index = nextIndex++;
         const point = points[index];
+        // Equal-distance samples, assuming uniform speed between endpoints.
+        const fraction = index / Math.max(1, points.length - 1);
+        const eta = departure + Math.round(route.duration * 1000 * fraction);
+        const estimatedArrivalAt = new Date(eta).toISOString();
         try {
-          const result = await analyzeFog(point.latitude, point.longitude);
-          sampledLocations[index] = { ...result, pointNumber: index + 1 };
+          const result = await analyzeFog(point.latitude, point.longitude, eta);
+          sampledLocations[index] = { ...result, estimatedArrivalAt, pointNumber: index + 1 };
         } catch {
           sampledLocations[index] = {
             pointNumber: index + 1,
             ...point,
+            estimatedArrivalAt,
+            forecastAt: null,
             visibility: null,
             riskLevel: "UNKNOWN",
             incompleteData: true,
@@ -63,6 +73,9 @@ const analyzeRoute = async (req, res, next) => {
       message: "Route analyzed successfully",
       data: {
         routeId: randomUUID(),
+        departureAt: new Date(departure).toISOString(),
+        etaMethod: "UNIFORM_SPEED",
+        forecastMethod: "NEAREST_HOUR_UTC",
         source,
         destination,
 

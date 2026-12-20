@@ -4,7 +4,7 @@ const { createWeather } = require("../models/weather.model");
 const WEATHER_API_URL =
   process.env.WEATHER_API_URL || "https://api.open-meteo.com/v1/forecast";
 
-const getWeather = async (latitude, longitude) => {
+const getWeather = async (latitude, longitude, eta) => {
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
@@ -18,6 +18,13 @@ const getWeather = async (latitude, longitude) => {
     timezone: "GMT",
   });
 
+  if (eta !== undefined) {
+    params.set("hourly", params.get("current"));
+    params.delete("current");
+    params.set("timeformat", "unixtime");
+    params.set("forecast_days", "3");
+  }
+
   const response = await fetch(
     `${WEATHER_API_URL}?${params}`,
     {
@@ -30,6 +37,30 @@ const getWeather = async (latitude, longitude) => {
   }
 
   const data = await response.json();
+
+  if (eta !== undefined) {
+    const hour = Math.round(eta / 3600000) * 3600;
+    const series = data?.hourly;
+    const i = Array.isArray(series?.time) ? series.time.indexOf(hour) : -1;
+    const read = key => {
+      const values = series?.[key];
+      return i >= 0 && Array.isArray(values) && Number.isFinite(values[i])
+        ? values[i] : null;
+    };
+    return {
+      latitude, longitude,
+      visibility: read("visibility"),
+      temperature: read("temperature_2m"),
+      humidity: read("relative_humidity_2m"),
+      windSpeed: read("wind_speed_10m"),
+      weatherCode: read("weather_code"),
+      observedAt: null,
+      forecastAt: i < 0 ? null : new Date(hour * 1000).toISOString(),
+      fetchedAt: new Date().toISOString(),
+      source: "Open-Meteo",
+      dataType: "WEATHER_MODEL_FORECAST",
+    };
+  }
 
   if (!data.current) {
     throw new Error("Weather data unavailable");

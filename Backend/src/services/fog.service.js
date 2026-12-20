@@ -1,19 +1,22 @@
 const { getWeather } = require("./weather.service");
 const { generateNotification } = require("./notification.service");
 
-const calculateFogRisk = (weather) => {
+const calculateFogRisk = (weather, eta) => {
   const { visibility, observedAt } = weather;
 
-  const weatherTime = Date.parse(observedAt);
-  const age = Date.now() - weatherTime;
+  const forecast = weather.dataType === "WEATHER_MODEL_FORECAST";
+  const weatherTime = Date.parse(forecast ? weather.forecastAt : observedAt);
+  const age = (forecast ? eta : Date.now()) - weatherTime;
+  const invalidTime = forecast
+    ? !Number.isFinite(eta) || Math.abs(age) > 30 * 60 * 1000
+    : age > 60 * 60 * 1000 || age < -15 * 60 * 1000;
 
   // Missing or stale weather data
   if (
     !Number.isFinite(visibility) ||
     visibility < 0 ||
     !Number.isFinite(weatherTime) ||
-    age > 60 * 60 * 1000 ||
-    age < -15 * 60 * 1000
+    invalidTime
   ) {
     return {
       riskLevel: "UNKNOWN",
@@ -61,10 +64,10 @@ const calculateFogRisk = (weather) => {
 };
 
 
-const analyzeFog = async (latitude, longitude) => {
-  const weather = await getWeather(latitude, longitude);
+const analyzeFog = async (latitude, longitude, eta) => {
+  const weather = await getWeather(latitude, longitude, eta);
 
-  const risk = calculateFogRisk(weather);
+  const risk = calculateFogRisk(weather, eta);
 
   const assessment = {
     ...weather,
