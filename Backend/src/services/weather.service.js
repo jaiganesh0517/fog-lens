@@ -4,7 +4,7 @@ const { createWeather } = require("../models/weather.model");
 const WEATHER_API_URL =
   process.env.WEATHER_API_URL || "https://api.open-meteo.com/v1/forecast";
 
-const getWeather = async (latitude, longitude, eta) => {
+const fetchWeather = async (latitude, longitude, eta) => {
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
@@ -88,5 +88,16 @@ const getWeather = async (latitude, longitude, eta) => {
     dataType: "WEATHER_MODEL_ESTIMATE",
   };
 };
+
+const { cachedForecast } = require("./forecastCache");
+
+function getWeather(latitude, longitude, eta) {
+  const load = () => fetchWeather(latitude, longitude, eta);
+  if (eta === undefined || process.env.FORECAST_CACHE_ENABLED !== "true") {
+    return load();
+  }
+  return cachedForecast(latitude, longitude, eta, load,
+    () => require("../config/redis").getRedis());
+}
 
 module.exports = { getWeather };
