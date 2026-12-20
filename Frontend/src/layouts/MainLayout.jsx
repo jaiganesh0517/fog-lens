@@ -1,8 +1,12 @@
 
 import { CloudFog } from "lucide-react";
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation, } from "react-router";
 
 export default function MainLayout() {
+    const isAuthenticated = Boolean(
+  sessionStorage.getItem("token")
+);
+useLocation();
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="border-b border-line">
@@ -16,16 +20,30 @@ export default function MainLayout() {
               <CloudFog size={28} className="text-brand" />
             </div>
             <div className="flex items-center gap-4">
-  <Link to="/login" className="text-sm font-medium">
-    Login
-  </Link>
+  {isAuthenticated ? (
+    <Link
+      to="/dashboard"
+      className="rounded-lg bg-brand px-4 py-2 font-semibold text-slate-950"
+    >
+      Dashboard
+    </Link>
+  ) : (
+    <>
+      <Link
+        to="/login"
+        className="text-sm font-medium"
+      >
+        Login
+      </Link>
 
-  <Link
-    to="/register"
-    className="rounded-lg bg-brand px-4 py-2 font-semibold text-slate-950"
-  >
-    Get Started
-  </Link>
+      <Link
+        to="/register"
+        className="rounded-lg bg-brand px-4 py-2 font-semibold text-slate-950"
+      >
+        Get Started
+      </Link>
+    </>
+  )}
 </div>
 
             <span className="text-2xl font-bold tracking-tight">
