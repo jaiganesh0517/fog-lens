@@ -18,13 +18,31 @@ const getDistance = (point1, point2) => {
   return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
 };
 
-const sampleRoute = (coordinates, count = 5) => {
+const MAX_POINTS = 15;
+const TARGET_METRES = 10000;
+
+function planSampling(distance) {
+  if (!Number.isFinite(distance) || distance < 0) {
+    throw new Error("Invalid route distance");
+  }
+  const requested = Math.max(2, Math.ceil(distance / TARGET_METRES) + 1);
+  return { count: Math.min(requested, MAX_POINTS), capped: requested > MAX_POINTS };
+}
+
+const sampleRoute = (coordinates, count) => {
   if (!Array.isArray(coordinates) || !coordinates.length) {
     throw new Error("Invalid route coordinates");
   }
 
-  if (!Number.isInteger(count) || count < 2 || count > 5) {
-    throw new Error("Sample count must be between 2 and 5");
+  for (const point of coordinates) {
+    if (!Array.isArray(point) || !Number.isFinite(point[0]) ||
+        !Number.isFinite(point[1]) || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90) {
+      throw new Error("Invalid route coordinates");
+    }
+  }
+
+  if (count !== undefined && (!Number.isInteger(count) || count < 2 || count > MAX_POINTS)) {
+    throw new Error(`Sample count must be between 2 and ${MAX_POINTS}`);
   }
 
   const distances = [0];
@@ -47,6 +65,7 @@ const sampleRoute = (coordinates, count = 5) => {
     return [formatPoint(coordinates[0])];
   }
 
+  count ??= planSampling(totalDistance).count;
   const sampledPoints = [];
 
   for (let i = 0; i < count; i++) {
@@ -90,4 +109,4 @@ const sampleRoute = (coordinates, count = 5) => {
   return sampledPoints;
 };
 
-module.exports = { sampleRoute };
+module.exports = { sampleRoute, planSampling };

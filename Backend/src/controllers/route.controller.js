@@ -4,7 +4,7 @@ const { randomUUID } = require("crypto");
 
 const { getRoute } = require("../services/route.service");
 const { analyzeFog } = require("../services/fog.service");
-const { sampleRoute } = require("../utils/routeSampler");
+const { sampleRoute, planSampling } = require("../utils/routeSampler");
 
 const analyzeRoute = async (req, res, next) => {
   try {
@@ -13,37 +13,36 @@ const analyzeRoute = async (req, res, next) => {
     // 1. Fetch driving route from OSRM
     const route = await getRoute(source, destination);
 
-    // 2. Extract five locations along the route
-    const points = sampleRoute(
-      route.geometry.coordinates,
-      5
-    );
+    const plan = planSampling(route.distance);
+    const points = sampleRoute(route.geometry.coordinates, plan.count);
+    if (route.distance > 0 && points.length < 2) {
+      throw new Error("Nonzero route has no usable geometry");
+    }
 
-    // 3. Analyze fog at each location
-    const sampledLocations = await Promise.all(
-      points.map(async (point, index) => {
+    // Keep weather calls bounded per route and preserve geographic order.
+    const sampledLocations = new Array(points.length);
+    let nextIndex = 0;
+    async function worker() {
+      while (nextIndex < points.length) {
+        const index = nextIndex++;
+        const point = points[index];
         try {
-          const result = await analyzeFog(
-            point.latitude,
-            point.longitude
-          );
-
-          return {
-            pointNumber: index + 1,
-            ...result,
-          };
-        } catch (error) {
-          return {
+          const result = await analyzeFog(point.latitude, point.longitude);
+          sampledLocations[index] = { ...result, pointNumber: index + 1 };
+        } catch {
+          sampledLocations[index] = {
             pointNumber: index + 1,
             ...point,
             visibility: null,
             riskLevel: "UNKNOWN",
+            incompleteData: true,
             color: "gray",
             advisory: "Weather data unavailable",
           };
         }
-      })
-    );
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(5, points.length) }, worker));
 
     // 4. Calculate overall route risk
     const { riskLevel, ...summary } = summarizeRisk(sampledLocations);
@@ -81,6 +80,12 @@ const analyzeRoute = async (req, res, next) => {
         riskLevel,
 
         summary,
+        sampling: {
+          capped: plan.capped,
+          averageSpacingKm: points.length > 1
+            ? Number((route.distance / 1000 / (points.length - 1)).toFixed(2))
+            : 0,
+        },
         sampledLocations,
         warnings,
         assessedAt: new Date().toISOString(),
