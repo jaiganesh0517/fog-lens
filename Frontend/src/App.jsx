@@ -17,26 +17,22 @@ import ProtectedRoute from "./components/ProtectedRoute";
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<MainLayout />}>
+     <Routes>
+  <Route element={<MainLayout />}>
+    <Route path="/" element={<Home />} />
+    <Route path="/login" element={<Login />} />
+    <Route path="/register" element={<Register />} />
 
-          <Route path="/" element={<Home />} />
+    <Route element={<ProtectedRoute />}>
+      <Route
+        path="/dashboard"
+        element={<Dashboard />}
+      />
+    </Route>
 
-          <Route path="/login" element={<Login />} />
-
-          <Route path="/register" element={<Register />} />
-
-          <Route element={<ProtectedRoute />}>
-            <Route
-              path="/dashboard"
-              element={<Dashboard />}
-            />
-          </Route>
-
-          <Route path="*" element={<NotFound />} />
-
-        </Route>
-      </Routes>
+    <Route path="*" element={<NotFound />} />
+  </Route>
+</Routes>
     </BrowserRouter>
   );
 }

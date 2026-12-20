@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
 
 import {
@@ -6,6 +6,10 @@ import {
   LogOut,
   TriangleAlert,
   Navigation,
+  LoaderCircle,
+  ShieldCheck,
+  MapPin,
+  Route,
 } from "lucide-react";
 
 import RouteForm from "../components/dashboard/RouteForm";
@@ -19,12 +23,12 @@ import {
 } from "../services/navigationService";
 
 import { logoutUser } from "../services/authService";
-import { parseLocation } from "../utils/navigation";
 
-const EMPTY_LOCATION = {
-  latitude: "",
-  longitude: "",
-};
+import {
+  emptyLocation,
+  coordinatesOf,
+  routeLatLngs,
+} from "../utils/dashboard";
 
 function getCurrentUser() {
   try {
@@ -40,38 +44,21 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const user = getCurrentUser();
 
-  // Location states
-  const [source, setSource] = useState({
-    ...EMPTY_LOCATION,
-  });
+  const [source, setSource] = useState(emptyLocation);
+  const [destination, setDestination] = useState(emptyLocation);
+  const [selection, setSelection] = useState(null);
 
-  const [destination, setDestination] = useState({
-    ...EMPTY_LOCATION,
-  });
-
-  const [selection, setSelection] = useState("source");
-
-  // Route analysis states
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
-
-  // Location and authentication states
   const [locating, setLocating] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Shelter states
   const [shelters, setShelters] = useState([]);
-  const [shelterLoading, setShelterLoading] =
-    useState(false);
-
+  const [shelterLoading, setShelterLoading] = useState(false);
   const [selectedPoint, setSelectedPoint] = useState(0);
-
-  const [shelterSearched, setShelterSearched] =
-    useState(false);
-
+  const [shelterSearched, setShelterSearched] = useState(false);
   const [disclaimer, setDisclaimer] = useState("");
 
-  // Error states
   const [error, setError] = useState("");
   const [shelterError, setShelterError] = useState("");
 
@@ -81,8 +68,11 @@ export default function Dashboard() {
     shelterLoading ||
     loggingOut;
 
-  // Handle API errors and expired sessions
-  const handleApiError = (err, setMessage) => {
+  const points = Array.isArray(result?.sampledLocations)
+    ? result.sampledLocations
+    : [];
+
+  function handleApiError(err, setMessage) {
     if (err.response?.status === 401) {
       sessionStorage.removeItem("token");
       sessionStorage.removeItem("user");
@@ -91,82 +81,99 @@ export default function Dashboard() {
       return;
     }
 
-    setMessage(
+    const message =
       err.response?.data?.message ||
-        err.message ||
-        "Something went wrong. Please try again."
-    );
-  };
+      err.message;
 
-  // Reset old shelter results
-  const clearShelters = () => {
+    setMessage(
+      typeof message === "string"
+        ? message
+        : "Something went wrong. Please try again."
+    );
+  }
+
+  const clearShelters = useCallback(() => {
     setShelters([]);
     setShelterSearched(false);
     setDisclaimer("");
     setShelterError("");
-  };
+  }, []);
 
-  // Reset results when the route changes
-  const resetAnalysis = () => {
+  function resetAnalysis() {
     setResult(null);
     setSelectedPoint(0);
     setError("");
     clearShelters();
-  };
+  }
 
-  // Handle coordinate inputs
-  const handleLocationChange = (type, field, value) => {
+  function handleLocationChange(type, location) {
     if (busy) return;
 
-    resetAnalysis();
-
     if (type === "source") {
-      setSource((previous) => ({
-        ...previous,
-        [field]: value,
-      }));
+      setSource(location);
     } else {
-      setDestination((previous) => ({
-        ...previous,
-        [field]: value,
-      }));
+      setDestination(location);
     }
-  };
 
-  // Select coordinates from the map
-  const handleMapPick = (location) => {
+    setSelection(null);
+    resetAnalysis();
+  }
+
+  function handleSwap() {
+    if (busy) return;
+
+    setSource(destination);
+    setDestination(source);
+    setSelection(null);
+
+    resetAnalysis();
+  }
+
+  function handleMapPick(location) {
     if (busy || !selection) return;
 
     resetAnalysis();
 
     if (selection === "source") {
-      setSource(location);
+      setSource({
+        ...location,
+        name: "Source selected on map",
+      });
+
       setSelection("destination");
-    } else if (selection === "destination") {
-      setDestination(location);
+    } else {
+      setDestination({
+        ...location,
+        name: "Destination selected on map",
+      });
+
       setSelection(null);
     }
-  };
+  }
 
-  // Load example route for demonstration
-  const handleLoadExample = () => {
+  function handleLoadExample() {
+    if (busy) return;
+
     resetAnalysis();
 
     setSource({
+      name: "Lucknow, Uttar Pradesh, India",
       latitude: "26.8467",
       longitude: "80.9462",
     });
 
     setDestination({
+      name: "Kanpur, Uttar Pradesh, India",
       latitude: "26.4499",
       longitude: "80.3319",
     });
 
     setSelection(null);
-  };
+  }
 
-  // Use browser geolocation
-  const handleUseLocation = () => {
+  function handleUseLocation() {
+    if (busy) return;
+
     if (!navigator.geolocation) {
       setError(
         "Geolocation is not supported by your browser."
@@ -176,25 +183,34 @@ export default function Dashboard() {
 
     setLocating(true);
     setError("");
+    setSelection(null);
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
         resetAnalysis();
 
         setSource({
+          name: "My current location",
           latitude:
             position.coords.latitude.toFixed(6),
           longitude:
             position.coords.longitude.toFixed(6),
         });
 
-        setSelection("destination");
+        setSelection(null);
         setLocating(false);
       },
 
-      () => {
+      (err) => {
+        const messages = {
+          1: "Location permission denied. Please check browser permissions.",
+          2: "Your current location is unavailable.",
+          3: "Location request timed out. Please try again.",
+        };
+
         setError(
-          "Unable to access your location. Please check your browser permissions or select a point on the map."
+          messages[err.code] ||
+          "Unable to access your current location."
         );
 
         setLocating(false);
@@ -202,35 +218,32 @@ export default function Dashboard() {
 
       {
         enableHighAccuracy: true,
-        timeout: 10000,
+        timeout: 15000,
         maximumAge: 60000,
       }
     );
-  };
+  }
 
-  // Analyze route using backend API
-  const handleAnalyzeRoute = async (event) => {
+  async function handleAnalyzeRoute(event) {
     event.preventDefault();
 
     if (busy) return;
 
     setError("");
 
-    const validSource = parseLocation(source);
-    const validDestination = parseLocation(destination);
+    const validSource = coordinatesOf(source);
+    const validDestination = coordinatesOf(destination);
 
     if (!validSource || !validDestination) {
       setError(
-        "Please provide valid source and destination coordinates."
+        "Please select a valid source and destination."
       );
       return;
     }
 
     if (
-      validSource.latitude ===
-        validDestination.latitude &&
-      validSource.longitude ===
-        validDestination.longitude
+      validSource.latitude === validDestination.latitude &&
+      validSource.longitude === validDestination.longitude
     ) {
       setError(
         "Source and destination must be different."
@@ -238,11 +251,9 @@ export default function Dashboard() {
       return;
     }
 
-    setLoading(true);
-    setResult(null);
+    resetAnalysis();
     setSelection(null);
-    setSelectedPoint(0);
-    clearShelters();
+    setLoading(true);
 
     try {
       const data = await analyzeRoute(
@@ -250,37 +261,49 @@ export default function Dashboard() {
         validDestination
       );
 
-      if (
-        !data ||
-        !Array.isArray(data.geometry?.coordinates)
-      ) {
+      if (routeLatLngs(data).length < 2) {
         throw new Error(
           "The backend returned invalid route geometry."
         );
       }
 
       setResult(data);
+
+      const sampledPoints = Array.isArray(
+        data.sampledLocations
+      )
+        ? data.sampledLocations
+        : [];
+
+      const highRiskIndex = sampledPoints.findIndex(
+        (point) => point.riskLevel === "HIGH"
+      );
+
+      setSelectedPoint(
+        highRiskIndex >= 0 ? highRiskIndex : 0
+      );
     } catch (err) {
       handleApiError(err, setError);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  // Handle shelter point selection
-  const handlePointChange = (index) => {
-    setSelectedPoint(index);
-    clearShelters();
-  };
+  const handlePointChange = useCallback(
+    (index) => {
+      setSelectedPoint(index);
+      clearShelters();
+    },
+    [clearShelters]
+  );
 
-  // Fetch nearby stopping locations
-  const handleFindShelters = async () => {
+  async function handleFindShelters() {
     if (busy) return;
 
     const point =
       result?.sampledLocations?.[selectedPoint];
 
-    const location = parseLocation(point);
+    const location = coordinatesOf(point);
 
     if (!location) {
       setShelterError(
@@ -289,8 +312,8 @@ export default function Dashboard() {
       return;
     }
 
-    setShelterLoading(true);
     clearShelters();
+    setShelterLoading(true);
 
     try {
       const response = await getNearbyShelters(
@@ -311,10 +334,11 @@ export default function Dashboard() {
     } finally {
       setShelterLoading(false);
     }
-  };
+  }
 
-  // Logout session
-  const handleLogout = async () => {
+  async function handleLogout() {
+    if (busy) return;
+
     setLoggingOut(true);
 
     try {
@@ -324,155 +348,241 @@ export default function Dashboard() {
         "Server-side logout could not be confirmed."
       );
     } finally {
+      sessionStorage.removeItem("token");
+      sessionStorage.removeItem("user");
+
+      setLoggingOut(false);
+
       navigate("/login", { replace: true });
     }
-  };
+  }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <main className="min-h-screen bg-canvas text-ink">
+      <div className="ui-container py-6 lg:py-9">
 
-      {/* Dashboard header */}
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-sm text-brand">
-            <CloudFog size={18} />
-            Fog-aware navigation
-          </p>
-
-          <h1 className="text-3xl font-bold sm:text-4xl">
-            Welcome, {user.name || "Driver"}
-          </h1>
-
-          <p className="mt-2 text-sm text-muted">
-            Plan your journey and assess fog conditions
-            along your route.
-          </p>
-        </div>
-
-        <button
-          onClick={handleLogout}
-          disabled={busy}
-          className="flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm transition hover:border-red-500 hover:text-red-400 disabled:opacity-50"
-        >
-          <LogOut size={18} />
-
-          {loggingOut ? "Logging out..." : "Logout"}
-        </button>
-      </header>
-
-      {/* Error feedback */}
-      {error && (
-        <div
-          role="alert"
-          className="mb-6 flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-400"
-        >
-          <TriangleAlert
-            size={20}
-            className="shrink-0"
-          />
-
-          <p className="text-sm">{error}</p>
-        </div>
-      )}
-
-      {/* Route planner and map */}
-      <div className="grid items-start gap-6 lg:grid-cols-[340px_1fr]">
-
-        <RouteForm
-          source={source}
-          destination={destination}
-          selection={selection}
-          setSelection={setSelection}
-          onChange={handleLocationChange}
-          onSubmit={handleAnalyzeRoute}
-          onLoadExample={handleLoadExample}
-          onUseLocation={handleUseLocation}
-          loading={loading}
-          locating={locating}
-          disabled={busy}
-        />
-
-        <RouteMap
-          source={source}
-          destination={destination}
-          result={result}
-          selection={selection}
-          onPick={handleMapPick}
-          disabled={busy}
-        />
-
-      </div>
-
-      {/* Empty state */}
-      {!result && !loading && (
-        <section className="mt-6 rounded-2xl border border-dashed border-line px-6 py-12 text-center">
-
-          <Navigation
-            size={38}
-            className="mx-auto mb-4 text-brand"
-          />
-
-          <h2 className="text-xl font-semibold">
-            Ready to analyze your route?
-          </h2>
-
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            Choose a source and destination to view
-            distance, estimated travel duration,
-            fog-risk indicators and nearby stopping
-            locations.
-          </p>
-
-        </section>
-      )}
-
-      {/* Loading state */}
-      {loading && (
-        <div
-          role="status"
-          className="mt-6 rounded-xl border border-brand/30 bg-brand/5 p-6"
-        >
-          <p className="font-semibold text-brand">
-            Analyzing your journey...
-          </p>
-
-          <p className="mt-2 text-sm text-muted">
-            Fetching the route and weather conditions
-            at sampled locations.
-          </p>
-        </div>
-      )}
-
-      {/* Analysis results */}
-      {result && (
-        <div className="mt-8 space-y-8">
-
-          <RouteSummary result={result} />
-
-          {shelterError && (
-            <p
-              role="alert"
-              className="rounded-lg bg-red-500/10 p-4 text-sm text-red-400"
-            >
-              {shelterError}
+        {/* Dashboard header */}
+        <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-brand">
+              <CloudFog size={18} />
+              Fog-aware navigation
             </p>
-          )}
 
-          <ShelterList
-            points={result.sampledLocations || []}
-            selectedPoint={selectedPoint}
-            onPointChange={handlePointChange}
-            shelters={shelters}
-            onSearch={handleFindShelters}
-            loading={shelterLoading}
-            searched={shelterSearched}
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Welcome, {user.name || "Driver"}
+            </h1>
+
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              Plan your journey and explore visibility
+              conditions along your route.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
             disabled={busy}
-            disclaimer={disclaimer}
-          />
+            className="flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-medium text-muted transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
+          >
+            {loggingOut ? (
+              <LoaderCircle
+                size={17}
+                className="animate-spin"
+              />
+            ) : (
+              <LogOut size={17} />
+            )}
 
+            {loggingOut ? "Logging out..." : "Logout"}
+          </button>
+        </header>
+
+        {/* Error feedback */}
+        {error && (
+          <div
+            role="alert"
+            className="mb-5 flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
+          >
+            <TriangleAlert
+              size={19}
+              className="shrink-0"
+            />
+
+            <p className="flex-1">{error}</p>
+
+            <button
+              type="button"
+              onClick={() => setError("")}
+              className="text-xs hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Planner and map */}
+        <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)]">
+          <aside className="min-w-0 space-y-4">
+            <RouteForm
+              source={source}
+              destination={destination}
+              selection={selection}
+              setSelection={setSelection}
+              onChange={handleLocationChange}
+              onSubmit={handleAnalyzeRoute}
+              onSwap={handleSwap}
+              onLoadExample={handleLoadExample}
+              onUseLocation={handleUseLocation}
+              loading={loading}
+              locating={locating}
+              disabled={busy}
+            />
+
+            <div className="flex items-start gap-3 rounded-xl border border-line bg-surface/60 p-4">
+              <ShieldCheck
+                size={20}
+                className="shrink-0 text-brand"
+              />
+
+              <p className="text-xs leading-relaxed text-muted">
+                Weather observations may change.
+                Always follow local traffic guidance
+                and actual road conditions.
+              </p>
+            </div>
+          </aside>
+
+          <div className="min-w-0">
+            <RouteMap
+              source={source}
+              destination={destination}
+              result={result}
+              selection={selection}
+              onPick={handleMapPick}
+              disabled={busy}
+              shelters={shelters}
+              selectedPoint={selectedPoint}
+              onPointSelect={handlePointChange}
+            />
+          </div>
         </div>
-      )}
 
+        {/* Loading state */}
+        {loading && (
+          <section
+            role="status"
+            className="mt-6 rounded-2xl border border-brand/20 bg-surface p-6"
+          >
+            <div className="flex items-center gap-3">
+              <LoaderCircle
+                size={25}
+                className="animate-spin text-brand"
+              />
+
+              <div>
+                <h2 className="font-semibold">
+                  Analyzing your journey
+                </h2>
+
+                <p className="mt-1 text-xs text-muted">
+                  Retrieving route and sampled weather information...
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              {[0, 1, 2].map((item) => (
+                <div
+                  key={item}
+                  className="h-28 animate-pulse rounded-xl bg-surface-raised"
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Empty state */}
+        {!result && !loading && (
+          <section className="mt-6 rounded-2xl border border-dashed border-line bg-surface/30 p-8 text-center">
+            <div className="mx-auto mb-4 inline-flex rounded-2xl bg-brand/10 p-4 text-brand">
+              <Route size={30} />
+            </div>
+
+            <h2 className="text-xl font-bold">
+              Ready to explore your route?
+            </h2>
+
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-muted">
+              Choose your source and destination to
+              explore route distance, estimated duration,
+              visibility and fog-risk indicators.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleLoadExample}
+              disabled={busy}
+              className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline disabled:opacity-50"
+            >
+              <Navigation size={16} />
+              Load example journey
+            </button>
+          </section>
+        )}
+
+        {/* Journey insights */}
+        {result && (
+          <section className="mt-8 space-y-5">
+            <div>
+              <h2 className="text-2xl font-bold">
+                Journey insights
+              </h2>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+                <MapPin size={15} className="text-green-400" />
+
+                {source.name || "Source"}
+
+                <span>→</span>
+
+                <MapPin size={15} className="text-red-400" />
+
+                {destination.name || "Destination"}
+              </div>
+            </div>
+
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_370px]">
+              <div className="min-w-0 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+                <RouteSummary result={result} />
+              </div>
+
+              <aside className="min-w-0 space-y-4">
+                {shelterError && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+                  >
+                    {shelterError}
+                  </p>
+                )}
+
+                <ShelterList
+                  points={points}
+                  selectedPoint={selectedPoint}
+                  onPointChange={handlePointChange}
+                  shelters={shelters}
+                  onSearch={handleFindShelters}
+                  loading={shelterLoading}
+                  searched={shelterSearched}
+                  disabled={busy}
+                  disclaimer={disclaimer}
+                />
+              </aside>
+            </div>
+          </section>
+        )}
+      </div>
     </main>
   );
 }

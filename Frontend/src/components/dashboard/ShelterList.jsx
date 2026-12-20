@@ -2,143 +2,186 @@ import {
   MapPin,
   Search,
   LoaderCircle,
-  Building2,
+  Navigation,
+  ShieldAlert,
 } from "lucide-react";
 
+import {
+  getRiskClass,
+} from "../../utils/navigation";
+
 export default function ShelterList({
-  points,
+  points = [],
   selectedPoint,
   onPointChange,
-  shelters,
+  shelters = [],
   onSearch,
   loading,
   searched,
   disabled,
   disclaimer,
 }) {
-  return (
-    <section className="space-y-4 rounded-2xl border border-line p-5">
-      <div className="flex items-center gap-2">
-        <MapPin size={22} className="text-brand" />
+  if (points.length === 0) return null;
 
-        <h2 className="text-xl font-bold">
-          Nearby stopping locations
-        </h2>
+  const point = points[selectedPoint];
+
+  return (
+    <section className="space-y-5 rounded-2xl border border-line bg-surface p-5">
+      <div className="flex items-start gap-3">
+        <div className="rounded-xl bg-purple-500/10 p-3 text-purple-400">
+          <MapPin size={22} />
+        </div>
+
+        <div>
+          <h2 className="text-lg font-bold text-ink">
+            Nearby stopping locations
+          </h2>
+
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Explore available places near a sampled
+            location on your route.
+          </p>
+        </div>
       </div>
 
-      <p className="text-sm text-muted">
-        Find potential stopping facilities near a sampled
-        location along your route.
-      </p>
-
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <select
-          value={selectedPoint}
-          onChange={(e) =>
-            onPointChange(Number(e.target.value))
-          }
-          disabled={disabled || points.length === 0}
-          aria-label="Select route sample point"
-          className="flex-1 rounded-lg border border-line bg-canvas p-3 text-ink"
+      <div className="space-y-2">
+        <label
+          htmlFor="shelter-point"
+          className="text-xs font-semibold text-muted"
         >
-          {points.length === 0 && (
-            <option value={0}>
-              Analyze a route first
-            </option>
-          )}
+          Select sampled location
+        </label>
 
-          {points.map((point, index) => (
+        <select
+          id="shelter-point"
+          value={selectedPoint}
+          disabled={disabled}
+          onChange={(event) =>
+            onPointChange(Number(event.target.value))
+          }
+          className="w-full rounded-xl border border-line bg-canvas px-3 py-3 text-sm text-ink outline-none focus:border-brand disabled:opacity-50"
+        >
+          {points.map((item, index) => (
             <option key={index} value={index}>
-              Point {point.pointNumber ?? index + 1}
+              Point {item.pointNumber ?? index + 1}
               {" — "}
-              {point.riskLevel || "UNKNOWN"}
+              {item.riskLevel || "UNKNOWN"} risk
             </option>
           ))}
         </select>
-
-        <button
-          type="button"
-          onClick={onSearch}
-          disabled={disabled || points.length === 0}
-          className="flex items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 font-semibold text-slate-950 disabled:opacity-50"
-        >
-          {loading ? (
-            <LoaderCircle
-              size={18}
-              className="animate-spin"
-            />
-          ) : (
-            <Search size={18} />
-          )}
-
-          {loading ? "Searching..." : "Find nearby"}
-        </button>
       </div>
 
-      {searched && shelters.length === 0 && (
-        <p className="rounded-lg border border-line p-4 text-sm text-muted">
-          No stopping locations were returned for this
-          point.
-        </p>
+      {point && (
+        <span
+          className={`inline-flex rounded-full border px-3 py-1 text-xs ${getRiskClass(point.riskLevel)}`}
+        >
+          {point.riskLevel || "UNKNOWN"} RISK
+        </span>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {shelters.map((shelter, index) => (
-          <article
-            key={shelter.id ?? index}
-            className="rounded-xl border border-line p-4"
-          >
-            <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-brand/10 p-3">
-                <Building2
-                  size={22}
-                  className="text-brand"
-                />
-              </div>
+      <button
+        type="button"
+        onClick={onSearch}
+        disabled={disabled || !point}
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 font-semibold text-slate-950 transition hover:bg-brand-hover disabled:opacity-50"
+      >
+        {loading ? (
+          <LoaderCircle
+            size={18}
+            className="animate-spin"
+          />
+        ) : (
+          <Search size={18} />
+        )}
 
-              <div className="min-w-0">
-                <h3 className="font-semibold">
-                  {shelter.name ||
-                    shelter.type ||
-                    `Stopping location ${index + 1}`}
-                </h3>
+        {loading
+          ? "Searching nearby..."
+          : "Find nearby locations"}
+      </button>
 
-                {shelter.type && (
-                  <p className="mt-1 text-sm capitalize text-muted">
-                    {String(shelter.type).replaceAll("_", " ")}
+      {loading && (
+        <div className="space-y-3">
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className="h-20 animate-pulse rounded-xl bg-surface-raised"
+            />
+          ))}
+        </div>
+      )}
+
+      {!loading && searched && shelters.length === 0 && (
+        <div className="rounded-xl border border-dashed border-line p-5 text-center">
+          <MapPin
+            size={26}
+            className="mx-auto mb-3 text-muted"
+          />
+
+          <p className="text-sm font-medium">
+            No locations found
+          </p>
+
+          <p className="mt-2 text-xs text-muted">
+            Try selecting another sampled point.
+          </p>
+        </div>
+      )}
+
+      {!loading && shelters.length > 0 && (
+        <div className="max-h-[420px] space-y-3 overflow-y-auto">
+          {shelters.map((shelter, index) => (
+            <article
+              key={shelter.id ?? index}
+              className="rounded-xl border border-line bg-canvas p-4"
+            >
+              <div className="flex items-start gap-3">
+                <div className="rounded-lg bg-purple-500/10 p-2 text-purple-400">
+                  <MapPin size={17} />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <h3 className="break-words text-sm font-semibold text-ink">
+                    {shelter.name ||
+                      "Unnamed stopping location"}
+                  </h3>
+
+                  <p className="mt-1 text-xs capitalize text-muted">
+                    {shelter.type ||
+                      shelter.category ||
+                      "Stopping location"}
                   </p>
-                )}
 
-                {typeof shelter.address === "string" && (
-                  <p className="mt-2 text-sm text-muted">
-                    {shelter.address}
-                  </p>
-                )}
-
-                {shelter.distanceKm != null && (
-                  <p className="mt-2 text-sm text-brand">
-                    {shelter.distanceKm} km away
-                  </p>
-                )}
-
-                {shelter.latitude != null &&
-                  shelter.longitude != null && (
-                    <p className="mt-2 text-xs text-muted">
-                      {shelter.latitude}, {shelter.longitude}
+                  {typeof shelter.address === "string" && (
+                    <p className="mt-2 text-xs leading-relaxed text-muted">
+                      {shelter.address}
                     </p>
                   )}
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
 
-      {searched && (
-        <p className="text-xs leading-relaxed text-muted">
-          {disclaimer ||
-            "Availability and road access are not confirmed."}
-        </p>
+                  {shelter.distanceKm != null && (
+                    <p className="mt-3 flex items-center gap-1.5 text-xs text-brand">
+                      <Navigation size={13} />
+                      {shelter.distanceKm} km away
+                    </p>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
       )}
+
+      <div className="flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3">
+        <ShieldAlert
+          size={17}
+          className="mt-0.5 shrink-0 text-amber-400"
+        />
+
+        <p className="text-xs leading-relaxed text-muted">
+          {typeof disclaimer === "string" && disclaimer
+            ? disclaimer
+            : "Nearby locations are informational only. Their availability, accessibility and suitability for stopping are not guaranteed."}
+        </p>
+      </div>
     </section>
   );
 }

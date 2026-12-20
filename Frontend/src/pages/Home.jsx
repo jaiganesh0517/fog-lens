@@ -1,28 +1,58 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router";
 
-import { CloudFog } from "lucide-react";
+import Hero from "../components/landing/Hero";
+import Features from "../components/landing/Features";
+import ProductPreview from "../components/landing/ProductPreview";
+import HowItWorks from "../components/landing/HowItWorks";
+import CallToAction from "../components/landing/CallToAction";
 
 export default function Home() {
+  const { hash, key } = useLocation();
+
+  const isAuthenticated = Boolean(
+    sessionStorage.getItem("token")
+  );
+
+  const plannerPath = isAuthenticated
+    ? "/dashboard"
+    : "/register";
+
+  // Support navbar links to homepage sections.
+  useEffect(() => {
+    if (
+      hash === "#features" ||
+      hash === "#how-it-works"
+    ) {
+      const section = document.getElementById(
+        hash.slice(1)
+      );
+
+      section?.scrollIntoView({
+        block: "start",
+      });
+
+      return;
+    }
+
+    if (!hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [hash, key]);
+
   return (
-    <section className="mx-auto flex min-h-[70vh] max-w-4xl flex-col items-center justify-center px-6 py-16 text-center">
-      <CloudFog
-        size={64}
-        className="mb-8 text-brand"
-        aria-hidden="true"
-      />
+    <main>
 
-      <h1 className="text-5xl font-bold tracking-tight sm:text-7xl">
-        Fog<span className="text-brand">Lens</span>
-      </h1>
+      <Hero plannerPath={plannerPath} />
 
-      <h2 className="mt-6 text-xl font-medium sm:text-2xl">
-        Understand visibility before your journey.
-      </h2>
+      <Features />
 
-      <p className="mt-4 max-w-xl leading-relaxed text-muted">
-        Explore weather conditions, assess visibility risks
-        along your route, and discover potential stopping
-        locations.
-      </p>
-    </section>
+      <ProductPreview plannerPath={plannerPath} />
+
+      <HowItWorks />
+
+      <CallToAction plannerPath={plannerPath} />
+
+    </main>
   );
 }
