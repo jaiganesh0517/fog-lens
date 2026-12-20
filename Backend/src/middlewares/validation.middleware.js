@@ -65,12 +65,12 @@ const validateFogRequest = (req, res, next) => {
   for (const point of points) {
     if (
       !point ||
-      !Number.isFinite(point.lat) ||
-      !Number.isFinite(point.lon) ||
-      point.lat < -90 ||
-      point.lat > 90 ||
-      point.lon < -180 ||
-      point.lon > 180
+      !Number.isFinite(point.latitude) ||
+      !Number.isFinite(point.longitude) ||
+      point.latitude < -90 ||
+      point.latitude > 90 ||
+      point.longitude < -180 ||
+      point.longitude > 180
     ) {
       return res.status(400).json({
         success: false,

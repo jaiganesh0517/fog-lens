@@ -8,7 +8,16 @@ const dynamoDB = require("../config/dynamodb");
 const { getRedis } = require("../config/redis");
 const { createUser } = require("../models/user.model");
 
-const USERS_TABLE = process.env.USERS_TABLE || "FogLens_Users";
+const USERS_TABLE = process.env.USERS_TABLE || "users";
+
+// ========================================
+// DYNAMODB PRIMARY KEY
+// ========================================
+
+const userKey = (email) => ({
+  PK: `USER#${email}`,
+  SK: "PROFILE",
+});
 
 // ========================================
 // REGISTER USER
@@ -24,9 +33,7 @@ const registerUser = async (req, res, next) => {
     const existingUser = await dynamoDB.send(
       new GetCommand({
         TableName: USERS_TABLE,
-        Key: {
-          email: normalizedEmail,
-        },
+        Key: userKey(normalizedEmail),
         ConsistentRead: true,
       }),
     );
@@ -54,8 +61,11 @@ const registerUser = async (req, res, next) => {
     await dynamoDB.send(
       new PutCommand({
         TableName: USERS_TABLE,
-        Item: user,
-        ConditionExpression: "attribute_not_exists(email)",
+        Item: {
+          ...user,
+          ...userKey(normalizedEmail),
+        },
+        ConditionExpression: "attribute_not_exists(PK)",
       }),
     );
 
@@ -96,9 +106,7 @@ const loginUser = async (req, res, next) => {
     const result = await dynamoDB.send(
       new GetCommand({
         TableName: USERS_TABLE,
-        Key: {
-          email: normalizedEmail,
-        },
+        Key: userKey(normalizedEmail),
         ConsistentRead: true,
       }),
     );
@@ -113,7 +121,10 @@ const loginUser = async (req, res, next) => {
     }
 
     // Verify password
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user.password,
+    );
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -199,6 +210,10 @@ const logoutUser = async (req, res, next) => {
     next(error);
   }
 };
+
+// ========================================
+// EXPORT CONTROLLERS
+// ========================================
 
 module.exports = {
   registerUser,

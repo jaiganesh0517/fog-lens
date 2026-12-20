@@ -1,6 +1,6 @@
 
 const { ScanCommand } = require("@aws-sdk/lib-dynamodb");
-const { docClient } = require("../config/dynamodb");
+const  docClient  = require("../config/dynamodb");
 
 const SHELTERS_TABLE =
   process.env.SHELTERS_TABLE || "FogLens_Shelters";
