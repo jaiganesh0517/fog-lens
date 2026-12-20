@@ -65,6 +65,8 @@ export default function RouteSummary({ result }) {
 
   return (
     <section className="space-y-5">
+
+      {/* Route analysis header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold">
           Route analysis
@@ -79,8 +81,9 @@ export default function RouteSummary({ result }) {
 
       {/* Route statistics */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+
         <StatCard
-          icon={Route}
+          icon={<Route size={18} className="text-brand" />}
           label="Distance"
           value={
             distance?.value != null
@@ -89,17 +92,18 @@ export default function RouteSummary({ result }) {
           }
         />
 
-       <StatCard
-  icon={<Clock size={18} className="text-brand" />}
-  label="Estimated duration"
-  value={formatDuration(duration?.value)}
-/>
+        <StatCard
+          icon={<Clock size={18} className="text-brand" />}
+          label="Estimated duration"
+          value={formatDuration(duration?.value)}
+        />
 
         <StatCard
-  icon={<CloudFog size={18} className="text-brand" />}
-  label="Overall fog risk"
-  value={risk}
-/>
+          icon={<CloudFog size={18} className="text-brand" />}
+          label="Overall fog risk"
+          value={risk}
+        />
+
       </div>
 
       {/* Risk distribution */}
@@ -133,9 +137,10 @@ export default function RouteSummary({ result }) {
         </div>
       </div>
 
-      {/* Warnings */}
+      {/* Route warnings */}
       {warnings.length > 0 && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
+
           <div className="flex items-center gap-2 text-amber-400">
             <TriangleAlert size={20} />
 
@@ -151,6 +156,7 @@ export default function RouteSummary({ result }) {
                 className="rounded-lg border border-line p-3"
               >
                 <div className="flex items-center justify-between gap-2">
+
                   <p className="font-medium">
                     Point {warning.pointNumber ?? index + 1}
                   </p>
@@ -158,8 +164,9 @@ export default function RouteSummary({ result }) {
                   <span
                     className={`rounded-full border px-2 py-1 text-xs ${getRiskClass(warning.riskLevel)}`}
                   >
-                    {warning.riskLevel}
+                    {warning.riskLevel || "UNKNOWN"}
                   </span>
+
                 </div>
 
                 <p className="mt-2 text-sm text-muted">
@@ -173,6 +180,7 @@ export default function RouteSummary({ result }) {
 
       {/* Sampled weather locations */}
       <div className="overflow-hidden rounded-xl border border-line">
+
         <div className="border-b border-line p-4">
           <h3 className="font-semibold">
             Sampled locations
@@ -181,6 +189,7 @@ export default function RouteSummary({ result }) {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
+
             <thead className="border-b border-line text-muted">
               <tr>
                 <th className="p-3">Point</th>
@@ -224,13 +233,16 @@ export default function RouteSummary({ result }) {
                       {point.riskLevel || "UNKNOWN"}
                     </span>
                   </td>
+
                 </tr>
               ))}
             </tbody>
+
           </table>
         </div>
       </div>
 
+      {/* Assessment timestamp */}
       {assessedAt && (
         <p className="text-xs text-muted">
           Assessment time:{" "}
@@ -238,11 +250,13 @@ export default function RouteSummary({ result }) {
         </p>
       )}
 
+      {/* Safety disclaimer */}
       <p className="rounded-lg border border-line p-3 text-xs leading-relaxed text-muted">
         FogLens provides advisory information based on
         sampled weather observations. It cannot guarantee
         road conditions, visibility, or travel safety.
       </p>
+
     </section>
   );
 }
