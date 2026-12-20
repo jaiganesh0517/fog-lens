@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   MapPin,
   Navigation,
@@ -7,6 +8,148 @@ import {
 
 const inputClass =
   "w-full rounded-lg border border-line bg-canvas px-3 py-3 text-ink outline-none focus:border-brand disabled:opacity-50";
+
+function PlaceSearch({
+  label,
+  value,
+  onSelect,
+  disabled,
+  color,
+}) {
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (query.trim().length < 2) {
+      setSuggestions([]);
+      setError("");
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        setSearching(true);
+        setError("");
+
+        const response = await fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(
+            query
+          )}&limit=5&lang=en`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+          throw new Error("Search failed");
+        }
+
+        const data = await response.json();
+        setSuggestions(data.features || []);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError("Unable to search places. Try again.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearching(false);
+        }
+      }
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const selectPlace = (place) => {
+    const [longitude, latitude] = place.geometry.coordinates;
+    const properties = place.properties;
+
+    const name = [
+      properties.name,
+      properties.city,
+      properties.state,
+      properties.country,
+    ]
+      .filter(Boolean)
+      .filter((item, index, arr) => arr.indexOf(item) === index)
+      .join(", ");
+
+    setQuery(name);
+    setSuggestions([]);
+    onSelect({
+      latitude: String(latitude),
+      longitude: String(longitude),
+    });
+  };
+
+  return (
+    <div className="space-y-2">
+      <label className="block text-xs text-muted">{label}</label>
+
+      <input
+        type="text"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={`Search ${label.toLowerCase()}...`}
+        disabled={disabled}
+        autoComplete="off"
+        className={inputClass}
+      />
+
+      {searching && (
+        <p className="text-xs text-muted">Searching places...</p>
+      )}
+
+      {error && (
+        <p className="text-xs text-red-400">{error}</p>
+      )}
+
+      {suggestions.length > 0 && (
+        <div className="overflow-hidden rounded-lg border border-line bg-canvas">
+          {suggestions.map((place, index) => {
+            const properties = place.properties;
+
+            const name = [
+              properties.name,
+              properties.city,
+              properties.state,
+              properties.country,
+            ]
+              .filter(Boolean)
+              .filter(
+                (item, i, arr) => arr.indexOf(item) === i
+              )
+              .join(", ");
+
+            return (
+              <button
+                key={`${name}-${index}`}
+                type="button"
+                onClick={() => selectPlace(place)}
+                className={`block w-full border-b border-line px-3 py-3 text-left text-sm last:border-b-0 hover:bg-white/5 ${color}`}
+              >
+                <MapPin
+                  size={14}
+                  className="mr-2 inline"
+                />
+                {name || "Unnamed place"}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <p className="text-xs text-muted">
+        Select a place from the suggestions.
+      </p>
+    </div>
+  );
+}
 
 export default function RouteForm({
   source,
@@ -21,6 +164,11 @@ export default function RouteForm({
   locating,
   disabled,
 }) {
+  const handlePlaceSelect = (type, coordinates) => {
+    onChange(type, "latitude", coordinates.latitude);
+    onChange(type, "longitude", coordinates.longitude);
+  };
+
   return (
     <form
       onSubmit={onSubmit}
@@ -32,7 +180,7 @@ export default function RouteForm({
         </h2>
 
         <p className="mt-1 text-sm text-muted">
-          Enter coordinates or select locations on the map.
+          Search places by name or select locations on the map.
         </p>
       </div>
 
@@ -43,57 +191,14 @@ export default function RouteForm({
           <h3 className="font-semibold">Source</h3>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="source-lat"
-              className="mb-1 block text-xs text-muted"
-            >
-              Latitude
-            </label>
-
-            <input
-              id="source-lat"
-              type="number"
-              step="any"
-              min="-90"
-              max="90"
-              value={source.latitude}
-              onChange={(e) =>
-                onChange("source", "latitude", e.target.value)
-              }
-              placeholder="26.8467"
-              disabled={disabled}
-              required
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="source-lon"
-              className="mb-1 block text-xs text-muted"
-            >
-              Longitude
-            </label>
-
-            <input
-              id="source-lon"
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
-              value={source.longitude}
-              onChange={(e) =>
-                onChange("source", "longitude", e.target.value)
-              }
-              placeholder="80.9462"
-              disabled={disabled}
-              required
-              className={inputClass}
-            />
-          </div>
-        </div>
+        <PlaceSearch
+          label="Source location"
+          onSelect={(coordinates) =>
+            handlePlaceSelect("source", coordinates)
+          }
+          disabled={disabled}
+          color="text-green-400"
+        />
 
         <button
           type="button"
@@ -126,65 +231,14 @@ export default function RouteForm({
           <h3 className="font-semibold">Destination</h3>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="destination-lat"
-              className="mb-1 block text-xs text-muted"
-            >
-              Latitude
-            </label>
-
-            <input
-              id="destination-lat"
-              type="number"
-              step="any"
-              min="-90"
-              max="90"
-              value={destination.latitude}
-              onChange={(e) =>
-                onChange(
-                  "destination",
-                  "latitude",
-                  e.target.value
-                )
-              }
-              placeholder="26.4499"
-              disabled={disabled}
-              required
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="destination-lon"
-              className="mb-1 block text-xs text-muted"
-            >
-              Longitude
-            </label>
-
-            <input
-              id="destination-lon"
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
-              value={destination.longitude}
-              onChange={(e) =>
-                onChange(
-                  "destination",
-                  "longitude",
-                  e.target.value
-                )
-              }
-              placeholder="80.3319"
-              disabled={disabled}
-              required
-              className={inputClass}
-            />
-          </div>
-        </div>
+        <PlaceSearch
+          label="Destination location"
+          onSelect={(coordinates) =>
+            handlePlaceSelect("destination", coordinates)
+          }
+          disabled={disabled}
+          color="text-red-400"
+        />
 
         <button
           type="button"
@@ -202,7 +256,13 @@ export default function RouteForm({
 
       <button
         type="submit"
-        disabled={disabled}
+        disabled={
+          disabled ||
+          !source.latitude ||
+          !source.longitude ||
+          !destination.latitude ||
+          !destination.longitude
+        }
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 font-semibold text-slate-950 transition hover:opacity-90 disabled:opacity-50"
       >
         {loading ? (
