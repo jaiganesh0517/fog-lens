@@ -1,0 +1,36 @@
+
+import { CloudFog } from "lucide-react";
+import { Link, Outlet } from "react-router";
+
+export default function MainLayout() {
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+      <header className="border-b border-line">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+          <Link
+            to="/"
+            className="flex items-center gap-3"
+            aria-label="FogLens home"
+          >
+            <div className="rounded-xl bg-brand/10 p-2.5">
+              <CloudFog size={28} className="text-brand" />
+            </div>
+
+            <span className="text-2xl font-bold tracking-tight">
+              Fog<span className="text-brand">Lens</span>
+            </span>
+          </Link>
+        </nav>
+      </header>
+
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
+      <footer className="border-t border-line px-6 py-6 text-center text-sm text-muted">
+        &copy; {new Date().getFullYear()} FogLens.
+        All rights reserved.
+      </footer>
+    </div>
+  );
+}
