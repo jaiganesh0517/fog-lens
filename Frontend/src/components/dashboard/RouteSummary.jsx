@@ -10,11 +10,11 @@ import {
   getRiskClass,
 } from "../../utils/navigation";
 
-function StatCard({ icon: Icon, label, value }) {
+function StatCard({ icon, label, value }) {
   return (
     <div className="rounded-xl border border-line p-4">
       <div className="flex items-center gap-2 text-sm text-muted">
-        <Icon size={18} className="text-brand" />
+        {icon}
         {label}
       </div>
 
@@ -89,17 +89,17 @@ export default function RouteSummary({ result }) {
           }
         />
 
-        <StatCard
-          icon={Clock}
-          label="Estimated duration"
-          value={formatDuration(duration?.value)}
-        />
+       <StatCard
+  icon={<Clock size={18} className="text-brand" />}
+  label="Estimated duration"
+  value={formatDuration(duration?.value)}
+/>
 
         <StatCard
-          icon={CloudFog}
-          label="Overall fog risk"
-          value={risk}
-        />
+  icon={<CloudFog size={18} className="text-brand" />}
+  label="Overall fog risk"
+  value={risk}
+/>
       </div>
 
       {/* Risk distribution */}
