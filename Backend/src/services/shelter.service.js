@@ -1,5 +1,6 @@
 
-const { ScanCommand } = require("@aws-sdk/lib-dynamodb");
+const { cover, queryCells } = require("../utils/shelterGeo");
+const { ScanCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
 const  docClient  = require("../config/dynamodb");
 
 const SHELTERS_TABLE =
@@ -47,7 +48,18 @@ const findNearbyShelters = async (
   radius = 10,
   limit = 5
 ) => {
-  const shelters = await getAllShelters();
+  const index = process.env.SHELTER_GEO_INDEX;
+  const cells = index && cover(latitude, longitude, radius);
+  const shelters = cells
+    ? await queryCells(cells, (hash, cursor) => docClient.send(new QueryCommand({
+        TableName: SHELTERS_TABLE,
+        IndexName: index,
+        KeyConditionExpression: "#g = :hash",
+        ExpressionAttributeNames: { "#g": "geo4" },
+        ExpressionAttributeValues: { ":hash": hash },
+        ExclusiveStartKey: cursor,
+      })))
+    : await getAllShelters();
 
   return shelters
     .filter(
@@ -68,7 +80,7 @@ const findNearbyShelters = async (
     .filter((shelter) => shelter.distanceKm <= radius)
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .slice(0, limit)
-    .map((shelter) => ({
+    .map(({ geo4, ...shelter }) => ({
       ...shelter,
       distanceKm: Number(shelter.distanceKm.toFixed(2)),
       availabilityConfirmed: false,

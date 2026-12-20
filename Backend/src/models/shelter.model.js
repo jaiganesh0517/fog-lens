@@ -1,3 +1,4 @@
+const { geo4 } = require("../utils/shelterGeo");
 
 const { randomUUID } = require("crypto");
 
@@ -12,6 +13,7 @@ const createShelter = ({
 }) => {
   return {
     shelterId: randomUUID(),
+    geo4: geo4(latitude, longitude),
     name,
     latitude,
     longitude,
