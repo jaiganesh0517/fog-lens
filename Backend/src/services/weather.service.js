@@ -1,5 +1,5 @@
 
-const { createWeather } = require("../models/weather.model");
+const { createWeather } = require("../models/wheather.model");
 
 const WEATHER_API_URL =
   process.env.WEATHER_API_URL || "https://api.open-meteo.com/v1/forecast";
