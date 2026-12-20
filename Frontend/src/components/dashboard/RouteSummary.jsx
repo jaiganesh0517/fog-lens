@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import {
@@ -13,6 +12,35 @@ import {
   getRiskClass,
 } from "../../utils/navigation";
 
+const EMPTY_LOCATIONS = [];
+
+function getCoordinates(point) {
+  if (
+    point.latitude == null ||
+    point.longitude == null ||
+    String(point.latitude).trim() === "" ||
+    String(point.longitude).trim() === ""
+  ) {
+    return null;
+  }
+
+  const latitude = Number(point.latitude);
+  const longitude = Number(point.longitude);
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return null;
+  }
+
+  return { latitude, longitude };
+}
+
 function StatCard({ icon, label, value }) {
   return (
     <div className="rounded-xl border border-line p-4">
@@ -21,44 +49,60 @@ function StatCard({ icon, label, value }) {
         {label}
       </div>
 
-      <p className="mt-3 text-2xl font-bold">{value}</p>
+      <p className="mt-3 text-2xl font-bold">
+        {value}
+      </p>
     </div>
   );
 }
 
 export default function RouteSummary({ result }) {
-  const [placeNames, setPlaceNames] = useState({});
+  const [locationLookup, setLocationLookup] = useState({
+    locations: null,
+    names: {},
+  });
 
-  const sampledLocations = result?.sampledLocations || [];
+  const sampledLocations =
+    result?.sampledLocations ?? EMPTY_LOCATIONS;
 
+  const placeNames =
+    locationLookup.locations === sampledLocations
+      ? locationLookup.names
+      : {};
+
+  // Reverse geocoding
   useEffect(() => {
     if (!sampledLocations.length) {
-      setPlaceNames({});
       return;
     }
 
     const controller = new AbortController();
 
     const fetchPlaceNames = async () => {
-      const names = {};
-
-      for (let index = 0; index < sampledLocations.length; index++) {
-        if (controller.signal.aborted) return;
+      for (
+        let index = 0;
+        index < sampledLocations.length;
+        index++
+      ) {
+        if (controller.signal.aborted) {
+          return;
+        }
 
         const point = sampledLocations[index];
+        const coordinates = getCoordinates(point);
 
-        if (
-          point.latitude == null ||
-          point.longitude == null
-        ) {
-          names[index] = "Location unavailable";
+        if (!coordinates) {
           continue;
         }
 
+        let name = "Location unavailable";
+
         try {
           const response = await fetch(
-            `https://photon.komoot.io/reverse?lat=${point.latitude}&lon=${point.longitude}`,
-            { signal: controller.signal }
+            `https://photon.komoot.io/reverse?lat=${coordinates.latitude}&lon=${coordinates.longitude}`,
+            {
+              signal: controller.signal,
+            }
           );
 
           if (!response.ok) {
@@ -66,9 +110,11 @@ export default function RouteSummary({ result }) {
           }
 
           const data = await response.json();
-          const properties = data.features?.[0]?.properties;
 
-          names[index] =
+          const properties =
+            data.features?.[0]?.properties;
+
+          name =
             properties?.name ||
             properties?.city ||
             properties?.town ||
@@ -77,20 +123,35 @@ export default function RouteSummary({ result }) {
             properties?.state ||
             "Location unavailable";
         } catch (error) {
-          if (error.name === "AbortError") return;
-          names[index] = "Location unavailable";
+          if (
+            error.name === "AbortError" ||
+            controller.signal.aborted
+          ) {
+            return;
+          }
         }
 
-        setPlaceNames((previous) => ({
-          ...previous,
-          [index]: names[index],
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setLocationLookup((previous) => ({
+          locations: sampledLocations,
+          names: {
+            ...(previous.locations === sampledLocations
+              ? previous.names
+              : {}),
+            [index]: name,
+          },
         }));
       }
     };
 
     fetchPlaceNames();
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+    };
   }, [sampledLocations]);
 
   if (!result) return null;
@@ -131,6 +192,8 @@ export default function RouteSummary({ result }) {
 
   return (
     <section className="space-y-5">
+
+      {/* Route analysis heading */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold">
           Route analysis
@@ -143,7 +206,9 @@ export default function RouteSummary({ result }) {
         </span>
       </div>
 
+      {/* Route statistics */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+
         <StatCard
           icon={<Route size={18} className="text-brand" />}
           label="Distance"
@@ -165,10 +230,15 @@ export default function RouteSummary({ result }) {
           label="Overall fog risk"
           value={risk}
         />
+
       </div>
 
+      {/* Risk distribution */}
       <div className="rounded-xl border border-line p-5">
-        <h3 className="font-semibold">Risk distribution</h3>
+
+        <h3 className="font-semibold">
+          Risk distribution
+        </h3>
 
         <p className="mt-1 text-xs text-muted">
           {summary.totalPoints ?? sampledLocations.length}
@@ -181,7 +251,9 @@ export default function RouteSummary({ result }) {
               key={item.label}
               className="rounded-lg border border-line p-3 text-center"
             >
-              <p className={`text-2xl font-bold ${item.color}`}>
+              <p
+                className={`text-2xl font-bold ${item.color}`}
+              >
                 {item.value}
               </p>
 
@@ -191,13 +263,21 @@ export default function RouteSummary({ result }) {
             </div>
           ))}
         </div>
+
       </div>
 
+      {/* Route warnings */}
       {warnings.length > 0 && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
+
           <div className="flex items-center gap-2 text-amber-400">
+
             <TriangleAlert size={20} />
-            <h3 className="font-semibold">Route warnings</h3>
+
+            <h3 className="font-semibold">
+              Route warnings
+            </h3>
+
           </div>
 
           <div className="mt-4 space-y-3">
@@ -207,6 +287,7 @@ export default function RouteSummary({ result }) {
                 className="rounded-lg border border-line p-3"
               >
                 <div className="flex items-center justify-between gap-2">
+
                   <p className="font-medium">
                     Point {warning.pointNumber ?? index + 1}
                   </p>
@@ -216,24 +297,33 @@ export default function RouteSummary({ result }) {
                   >
                     {warning.riskLevel || "UNKNOWN"}
                   </span>
+
                 </div>
 
                 <p className="mt-2 text-sm text-muted">
                   {warning.message}
                 </p>
+
               </div>
             ))}
           </div>
+
         </div>
       )}
 
+      {/* Sampled weather locations */}
       <div className="overflow-hidden rounded-xl border border-line">
+
         <div className="border-b border-line p-4">
-          <h3 className="font-semibold">Sampled locations</h3>
+          <h3 className="font-semibold">
+            Sampled locations
+          </h3>
         </div>
 
         <div className="overflow-x-auto">
+
           <table className="w-full text-left text-sm">
+
             <thead className="border-b border-line text-muted">
               <tr>
                 <th className="p-3">Point</th>
@@ -249,12 +339,16 @@ export default function RouteSummary({ result }) {
                   key={index}
                   className="border-b border-line last:border-b-0"
                 >
+
                   <td className="p-3 font-medium">
                     {point.pointNumber ?? index + 1}
                   </td>
 
                   <td className="p-3">
-                    {placeNames[index] || "Finding location..."}
+                    {!getCoordinates(point)
+                      ? "Location unavailable"
+                      : placeNames[index] ||
+                        "Finding location..."}
                   </td>
 
                   <td className="p-3">
@@ -268,17 +362,23 @@ export default function RouteSummary({ result }) {
                       {point.riskLevel || "UNKNOWN"}
                     </span>
                   </td>
+
                 </tr>
               ))}
             </tbody>
+
           </table>
+
         </div>
 
         <p className="border-t border-line p-3 text-xs text-muted">
-          Place names provided using OpenStreetMap data via Photon.
+          Place names provided using OpenStreetMap data
+          via Photon.
         </p>
+
       </div>
 
+      {/* Assessment timestamp */}
       {assessedAt && (
         <p className="text-xs text-muted">
           Assessment time:{" "}
@@ -286,11 +386,13 @@ export default function RouteSummary({ result }) {
         </p>
       )}
 
+      {/* Safety disclaimer */}
       <p className="rounded-lg border border-line p-3 text-xs leading-relaxed text-muted">
         FogLens provides advisory information based on
         sampled weather observations. It cannot guarantee
         road conditions, visibility, or travel safety.
       </p>
+
     </section>
   );
 }
