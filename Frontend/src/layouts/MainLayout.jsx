@@ -10,6 +10,7 @@ export default function MainLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
+
       <header className="border-b border-line">
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
 
@@ -28,7 +29,7 @@ export default function MainLayout() {
             </span>
           </Link>
 
-          {/* Navigation buttons */}
+          {/* Navigation */}
           <div className="flex items-center gap-4">
             {isAuthenticated ? (
               <Link
@@ -67,6 +68,7 @@ export default function MainLayout() {
         &copy; {new Date().getFullYear()} FogLens.
         All rights reserved.
       </footer>
+
     </div>
   );
 }
