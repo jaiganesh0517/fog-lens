@@ -1,2 +1,9 @@
 .env
 node_modules
+
+.env.*
+!.env.example
+*.log
+coverage/
+.aws-sam/
+.DS_Store
