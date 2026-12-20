@@ -16,7 +16,7 @@ app.use(helmet());
 // CORS configuration
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: require("./origins")(process.env),
     exposedHeaders: ["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining"],
     methods: ["GET", "POST"],
   })

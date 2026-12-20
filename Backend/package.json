@@ -11,6 +11,7 @@
   "type": "commonjs",
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1194.0",
+    "@aws-sdk/client-ssm": "^3.1194.0",
     "@aws-sdk/lib-dynamodb": "^3.1194.0",
     "@codegenie/serverless-express": "^4.17.1",
     "bcryptjs": "^3.0.3",

@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  Origins:
+    Type: String
+    Default: http://localhost:5173
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 2
+  Backend:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .aws-sam/foglens.zip
+      Handler: src/lambda.handler
+      Runtime: nodejs26.x
+      MemorySize: 512
+      Timeout: 28
+      Environment:
+        Variables:
+          NODE_ENV: production
+          CORS_ORIGINS: !Ref Origins
+          USERS_TABLE: users
+          SHELTERS_TABLE: foglens_shelter
+          SHELTER_GEO_INDEX: geo4-index
+          FORECAST_CACHE_ENABLED: 'true'
+          JWT_EXPIRES_IN: 7d
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/users'
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/foglens_shelter/index/geo4-index'
+            - Effect: Allow
+              Action: dynamodb:Scan
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/foglens_shelter'
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/foglens/demo/JWT_SECRET'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/foglens/demo/REDIS_URL'
+      Events:
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /{proxy+}
+            Method: ANY
+            PayloadFormatVersion: '2.0'
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Backend}'
+      RetentionInDays: 7
+Outputs:
+  Endpoint:
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
