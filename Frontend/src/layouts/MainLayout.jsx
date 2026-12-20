@@ -15,6 +15,18 @@ export default function MainLayout() {
             <div className="rounded-xl bg-brand/10 p-2.5">
               <CloudFog size={28} className="text-brand" />
             </div>
+            <div className="flex items-center gap-4">
+  <Link to="/login" className="text-sm font-medium">
+    Login
+  </Link>
+
+  <Link
+    to="/register"
+    className="rounded-lg bg-brand px-4 py-2 font-semibold text-slate-950"
+  >
+    Get Started
+  </Link>
+</div>
 
             <span className="text-2xl font-bold tracking-tight">
               Fog<span className="text-brand">Lens</span>
