@@ -20,7 +20,7 @@ Built for **AWS Winter Hacks 2026**.
 
 ## Demo Video
 
-[Watch the FogLens Demo on YouTube]([YOUR_YOUTUBE_VIDEO_LINK](https://youtu.be/-Xq2VmcjbJk))
+[Watch the FogLens Demo on YouTube]((https://youtu.be/-Xq2VmcjbJk))
 
 
 ## Technology Stack
