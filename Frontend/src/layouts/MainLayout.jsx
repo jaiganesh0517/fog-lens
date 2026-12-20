@@ -1,14 +1,16 @@
-
 import { CloudFog } from "lucide-react";
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 
 export default function MainLayout() {
+  useLocation();
+
   const isAuthenticated = Boolean(
     sessionStorage.getItem("token")
   );
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
+
       <header className="border-b border-line">
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
 
@@ -58,14 +60,15 @@ export default function MainLayout() {
         </nav>
       </header>
 
-      <main className="flex-1">
+      <div className="flex-1">
         <Outlet />
-      </main>
+      </div>
 
       <footer className="border-t border-line px-6 py-6 text-center text-sm text-muted">
         &copy; {new Date().getFullYear()} FogLens.
         All rights reserved.
       </footer>
+
     </div>
   );
 }
